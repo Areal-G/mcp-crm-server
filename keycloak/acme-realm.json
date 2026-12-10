@@ -1,0 +1,347 @@
+{
+  "realm": "acme",
+  "displayName": "Acme (demo)",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "bruteForceProtected": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "crm-viewer",
+        "description": "Can read the CRM"
+      },
+      {
+        "name": "crm-rep",
+        "description": "Sales rep: reads everything, changes own accounts and deals"
+      },
+      {
+        "name": "crm-manager",
+        "description": "Sales manager: changes any deal, reopens closed deals, reads the audit log"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Subject and auth time",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Subject and auth time"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "email",
+      "description": "Your email address",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Your email address"
+      },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true",
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "email verified",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true",
+            "user.attribute": "emailVerified",
+            "claim.name": "email_verified",
+            "jsonType.label": "boolean"
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "description": "Your name",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Your name"
+      },
+      "protocolMappers": [
+        {
+          "name": "full name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "roles",
+      "description": "Your CRM role",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Your CRM role"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "crm:read",
+      "description": "Read accounts, contacts, deals and tasks in Acme CRM",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read accounts, contacts, deals and tasks in Acme CRM"
+      },
+      "protocolMappers": [
+        {
+          "name": "crm audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:3000/mcp",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "crm:write",
+      "description": "Log activities, create tasks and update deals in Acme CRM (each deal change needs your confirmation)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Log activities, create tasks and update deals in Acme CRM (each deal change needs your confirmation)"
+      },
+      "protocolMappers": []
+    },
+    {
+      "name": "crm:audit",
+      "description": "Read the CRM audit log (managers)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read the CRM audit log (managers)"
+      },
+      "protocolMappers": []
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic",
+    "email",
+    "profile",
+    "roles",
+    "crm:read"
+  ],
+  "defaultOptionalClientScopes": [
+    "crm:write",
+    "crm:audit"
+  ],
+  "clients": [
+    {
+      "clientId": "crm-mcp-client",
+      "name": "MCP hosts (Claude, MCP Inspector)",
+      "description": "Public client with authorization code + PKCE for MCP hosts on this machine. The person sees a consent screen listing the CRM scopes the app asked for.",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:*",
+        "http://127.0.0.1:*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "email",
+        "profile",
+        "roles",
+        "crm:read"
+      ],
+      "optionalClientScopes": [
+        "crm:write",
+        "crm:audit"
+      ],
+      "consentRequired": true
+    },
+    {
+      "clientId": "crm-dev-cli",
+      "name": "Local scripts and end-to-end tests",
+      "description": "Password grant for the demo scripts and the e2e tests only. Remove this client anywhere real people sign in.",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "post.logout.redirect.uris": "+"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "email",
+        "profile",
+        "roles",
+        "crm:read"
+      ],
+      "optionalClientScopes": [
+        "crm:write",
+        "crm:audit"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "maya",
+      "email": "maya@acme.test",
+      "firstName": "Maya",
+      "lastName": "Chen",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${CRM_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "crm-manager"
+      ]
+    },
+    {
+      "username": "leo",
+      "email": "leo@acme.test",
+      "firstName": "Leo",
+      "lastName": "Park",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${CRM_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "crm-rep"
+      ]
+    },
+    {
+      "username": "ava",
+      "email": "ava@acme.test",
+      "firstName": "Ava",
+      "lastName": "Romero",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${CRM_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "crm-rep"
+      ]
+    },
+    {
+      "username": "nina",
+      "email": "nina@acme.test",
+      "firstName": "Nina",
+      "lastName": "Patel",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${CRM_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "crm-viewer"
+      ]
+    },
+    {
+      "username": "eve",
+      "email": "eve@outsider.test",
+      "firstName": "Eve",
+      "lastName": "Outsider",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${CRM_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": []
+    }
+  ]
+}
