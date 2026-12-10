@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  integration:
+    name: Integration tests (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: crm
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U crm" --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://crm:ci-only-password@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integration
+
+  e2e:
+    name: End-to-end (Docker stack, real Keycloak)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/init-env.sh
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Run e2e tests on the stack's network
+        run: |
+          set -a; . ./.env; set +a
+          docker run --rm --network mcp-crm_default --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -e E2E_MCP_URL=http://crm-mcp:3000/mcp \
+            -e E2E_TOKEN_URL=http://keycloak:8080/realms/acme/protocol/openid-connect/token \
+            -e E2E_PASSWORD="$CRM_DEMO_PASSWORD" \
+            -e E2E_DATABASE_URL="postgres://crm_app:${APP_DB_PASSWORD}@postgres:5432/crm" \
+            -v "$PWD:/app" -w /app node:22-alpine \
+            sh -c "npm ci --no-audit --no-fund && npx vitest run --project e2e"
+      - name: Server logs
+        if: failure()
+        run: docker compose logs --no-color migrate crm-mcp keycloak | tail -200
+      - if: always()
+        run: docker compose down -v
