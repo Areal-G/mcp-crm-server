@@ -1,0 +1,52 @@
+{
+  "name": "mcp-crm-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A remote MCP server that lets a sales team work in their CRM from Claude or ChatGPT: OAuth 2.1 resource server, role-based access, confirmations before changes, an append-only audit log.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main-http.js",
+    "start:stdio": "node --env-file-if-exists=.env dist/main-stdio.js",
+    "dev": "tsx watch --env-file-if-exists=.env src/main-http.ts",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:e2e": "vitest run --project e2e",
+    "demo": "tsx --env-file-if-exists=.env scripts/demo.ts",
+    "token": "tsx --env-file-if-exists=.env scripts/get-token.ts",
+    "bench": "tsx --env-file-if-exists=.env scripts/bench.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/express": "2.0.2",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.5.0",
+    "express": "5.3.0",
+    "jose": "6.3.1",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}
