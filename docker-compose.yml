@@ -1,0 +1,93 @@
+# Local stack: the CRM database, Keycloak as the OAuth authorization server, and the MCP server.
+# Everything binds to 127.0.0.1 only. Secrets come from .env (scripts/init-env.sh creates it).
+name: mcp-crm
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  mem_limit: 512m
+  pids_limit: 200
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: crm
+      POSTGRES_USER: crm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/init-env.sh first}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    # Published on loopback for `npm run dev` and psql on this machine.
+    ports: ['127.0.0.1:55432:5432']
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 1g
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U crm -d crm']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/init-env.sh first}
+      CRM_DEMO_PASSWORD: ${CRM_DEMO_PASSWORD:?run scripts/init-env.sh first}
+      # Tokens always say iss=http://localhost:8080/realms/acme, however Keycloak was reached.
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+      KC_HEALTH_ENABLED: 'true'
+    ports: ['127.0.0.1:8080:8080']
+    volumes: ['./keycloak:/opt/keycloak/data/import:ro']
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  # Runs once as the database owner: schema changes, the crm_app password, demo data. Then exits.
+  migrate:
+    build: .
+    <<: *hardening
+    command: ['sh', '-c', 'node dist/db/migrate.js && node dist/db/seed.js --if-empty']
+    environment:
+      DATABASE_URL: postgres://crm:${POSTGRES_PASSWORD}@postgres:5432/crm
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run scripts/init-env.sh first}
+      SEED_DEMO_DATA: 'true'
+    restart: 'no'
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # The server connects as crm_app, which can read the CRM and add to it but cannot delete records, change the
+  # schema or rewrite the audit log.
+  crm-mcp:
+    build: .
+    <<: *hardening
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3000'
+      PUBLIC_URL: http://localhost:3000
+      ALLOWED_HOSTS: localhost,127.0.0.1,crm-mcp
+      DATABASE_URL: postgres://crm_app:${APP_DB_PASSWORD}@postgres:5432/crm
+      OIDC_ISSUER: http://localhost:8080/realms/acme
+      OIDC_JWKS_URL: http://keycloak:8080/realms/acme/protocol/openid-connect/certs
+      ALLOWED_CLIENT_IDS: crm-mcp-client,crm-dev-cli
+      SIGNING_SECRET: ${SIGNING_SECRET:?run scripts/init-env.sh first}
+      RATE_LIMIT_READS_PER_MINUTE: ${RATE_LIMIT_READS_PER_MINUTE:-120}
+      RATE_LIMIT_WRITES_PER_MINUTE: ${RATE_LIMIT_WRITES_PER_MINUTE:-30}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+
+volumes:
+  pgdata:
